@@ -1,0 +1,77 @@
+{
+  "schema": "iris-local2-evaluation-v1",
+  "source_provenance_sha256": "c1b912997131d3edf267f86e6e782d9cf1ffb3f4c8c9433ec8274e6489322222",
+  "observed_pairs": {
+    "prior": "observed_pairs",
+    "threshold": 0.9045216384377107,
+    "accuracy": 0.9550412415893431,
+    "balanced_accuracy": 0.9669045274253805,
+    "macro_precision": 0.6774091035532467,
+    "macro_recall": 0.9669045274253805,
+    "macro_f1": 0.7489628072596719,
+    "per_class": {
+      "genuine": {
+        "precision": 0.3553719008264407,
+        "recall": 0.9793926247288502,
+        "f1": 0.5215131388969042
+      },
+      "impostor": {
+        "precision": 0.9994463062800527,
+        "recall": 0.9544164301219107,
+        "f1": 0.9764124756224397
+      }
+    },
+    "confusion_mass_rows_actual_columns_predicted": [
+      [
+        0.024500759713479363,
+        0.0005155198610809638
+      ],
+      [
+        0.044443238550033404,
+        0.9305404818758638
+      ]
+    ],
+    "class_order": [
+      "genuine",
+      "impostor"
+    ],
+    "zero_division": 0
+  },
+  "equal_prior_50_50": {
+    "prior": "equal_50_50",
+    "threshold": 0.9045216384377107,
+    "accuracy": 0.9669045274255073,
+    "balanced_accuracy": 0.9669045274253761,
+    "macro_precision": 0.9671959690816234,
+    "macro_recall": 0.9669045274253761,
+    "macro_f1": 0.9668993652961826,
+    "per_class": {
+      "genuine": {
+        "precision": 0.9555271916382496,
+        "recall": 0.9793926247288501,
+        "f1": 0.9673127292431658
+      },
+      "impostor": {
+        "precision": 0.9788647465249973,
+        "recall": 0.9544164301219021,
+        "f1": 0.9664860013491995
+      }
+    },
+    "confusion_mass_rows_actual_columns_predicted": [
+      [
+        0.4896963123644191,
+        0.01030368763557484
+      ],
+      [
+        0.022791784939055443,
+        0.4772082150610882
+      ]
+    ],
+    "class_order": [
+      "genuine",
+      "impostor"
+    ],
+    "zero_division": 0
+  },
+  "note": "Equal-prior metrics are standardized to a hypothetical 50/50 class prior, not deployment estimates"
+}

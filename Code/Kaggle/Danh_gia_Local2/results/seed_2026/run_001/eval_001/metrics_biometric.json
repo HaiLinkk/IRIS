@@ -1,0 +1,122 @@
+{
+  "schema": "iris-local2-evaluation-v1",
+  "selected_epoch": 114,
+  "seed": 2026,
+  "threshold_source": "validation empirical minimum |FAR-FRR|; ties lower FAR",
+  "decision_rule": "distance <= threshold means genuine (label 0)",
+  "test_roc_auc": 0.9938008486756933,
+  "test_eer_interpolated_diagnostic": 0.03253796095444683,
+  "test_eer_threshold_diagnostic_only": 0.8918815424245843,
+  "test_at_frozen_validation_threshold": {
+    "threshold": 0.8728655980189369,
+    "genuine_count": 922,
+    "impostor_count": 35934,
+    "true_accept_count": 886,
+    "false_reject_count": 36,
+    "false_accept_count": 1051,
+    "true_reject_count": 34883,
+    "fmr": 0.029248065898591864,
+    "fnmr": 0.039045553145336226,
+    "tar": 0.9609544468546638,
+    "balanced_accuracy": 0.965853190478036
+  },
+  "validation_recomputed_at_frozen_threshold": {
+    "threshold": 0.8728655980189369,
+    "genuine_count": 669,
+    "impostor_count": 21486,
+    "true_accept_count": 658,
+    "false_reject_count": 11,
+    "false_accept_count": 357,
+    "true_reject_count": 21129,
+    "fmr": 0.0166154705389556,
+    "fnmr": 0.016442451420029897,
+    "tar": 0.9835575485799701,
+    "balanced_accuracy": 0.9834710390205073
+  },
+  "target_validation_fmr_operating_points": [
+    {
+      "target_validation_fmr": 0.01,
+      "validation_fmr_saved": 0.009959973936516802,
+      "validation_tar_saved": 0.9701046337817638,
+      "test_at_frozen_validation_threshold": {
+        "threshold": 0.8131836998872052,
+        "genuine_count": 922,
+        "impostor_count": 35934,
+        "true_accept_count": 870,
+        "false_reject_count": 52,
+        "false_accept_count": 762,
+        "true_reject_count": 35172,
+        "fmr": 0.021205543496410083,
+        "fnmr": 0.05639913232104121,
+        "tar": 0.9436008676789588,
+        "balanced_accuracy": 0.9611976620912743
+      }
+    },
+    {
+      "target_validation_fmr": 0.001,
+      "validation_fmr_saved": 0.0009773806199385646,
+      "validation_tar_saved": 0.7997010463378177,
+      "test_at_frozen_validation_threshold": {
+        "threshold": 0.5886086313797058,
+        "genuine_count": 922,
+        "impostor_count": 35934,
+        "true_accept_count": 710,
+        "false_reject_count": 212,
+        "false_accept_count": 118,
+        "true_reject_count": 35816,
+        "fmr": 0.003283798074247231,
+        "fnmr": 0.2299349240780911,
+        "tar": 0.7700650759219089,
+        "balanced_accuracy": 0.8833906389238309
+      }
+    }
+  ],
+  "image_count": 272,
+  "iris_count": 40,
+  "subject_count": 26,
+  "pair_count": 36856,
+  "fmr_numeric_step_not_confidence": 2.7828797239383314e-05,
+  "subgroups": {
+    "cross_subject_impostor": {
+      "threshold": 0.8728655980189369,
+      "genuine_count": 0,
+      "impostor_count": 35043,
+      "true_accept_count": 0,
+      "false_reject_count": 0,
+      "false_accept_count": 930,
+      "true_reject_count": 34113,
+      "fmr": 0.02653882373084496,
+      "fnmr": null,
+      "tar": null,
+      "balanced_accuracy": null
+    },
+    "same_iris": {
+      "threshold": 0.8728655980189369,
+      "genuine_count": 922,
+      "impostor_count": 0,
+      "true_accept_count": 886,
+      "false_reject_count": 36,
+      "false_accept_count": 0,
+      "true_reject_count": 0,
+      "fmr": null,
+      "fnmr": 0.039045553145336226,
+      "tar": 0.9609544468546638,
+      "balanced_accuracy": null
+    },
+    "same_subject_opposite_eye": {
+      "threshold": 0.8728655980189369,
+      "genuine_count": 0,
+      "impostor_count": 891,
+      "true_accept_count": 0,
+      "false_reject_count": 0,
+      "false_accept_count": 121,
+      "true_reject_count": 770,
+      "fmr": 0.13580246913580246,
+      "fnmr": null,
+      "tar": null,
+      "balanced_accuracy": null
+    }
+  },
+  "confidence_intervals": "not estimated; pairs share images and subjects",
+  "scope": "ROI-based offline single-iris verification; excludes upstream ROI failures"
+}

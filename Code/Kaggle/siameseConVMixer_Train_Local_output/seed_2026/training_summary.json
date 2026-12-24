@@ -1,0 +1,12 @@
+{
+  "global_seed": 2026,
+  "configured_epochs": 999,
+  "epochs_ran": 103,
+  "best_epoch": 63,
+  "best_validation_eer": 0.02840059790732441,
+  "validation_threshold": 0.920187322585306,
+  "best_checkpoint": "E:\\IRIS\\Code\\Kaggle\\siameseConVMixer_Train_Local_output\\seed_2026\\best_checkpoint.pt",
+  "last_checkpoint": "E:\\IRIS\\Code\\Kaggle\\siameseConVMixer_Train_Local_output\\seed_2026\\last_checkpoint.pt",
+  "best_model_weights": "E:\\IRIS\\Code\\Kaggle\\siameseConVMixer_Train_Local_output\\seed_2026\\best_model_state_dict.pth",
+  "test_evaluated": false
+}

@@ -1,0 +1,27 @@
+{
+  "target_far_points": [
+    {
+      "target_far": 0.01,
+      "threshold": 0.8131836998872052,
+      "validation_far": 0.009959973936516802,
+      "validation_tar": 0.9701046337817638
+    },
+    {
+      "target_far": 0.001,
+      "threshold": 0.5886086313797058,
+      "validation_far": 0.0009773806199385646,
+      "validation_tar": 0.7997010463378177
+    }
+  ],
+  "eer": 0.0166154705389556,
+  "roc_auc": 0.9986065943172646,
+  "threshold": 0.8728655980189369,
+  "eer_interpolated_threshold": 0.872844501019765,
+  "far": 0.0166154705389556,
+  "frr": 0.016442451420029897,
+  "balanced_accuracy": 0.9834710390205073,
+  "image_count": 211,
+  "pair_count": 22155,
+  "genuine_pair_count": 669,
+  "impostor_pair_count": 21486
+}

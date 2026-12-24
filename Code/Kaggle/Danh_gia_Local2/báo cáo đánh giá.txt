@@ -1,0 +1,254 @@
+BÁO CÁO THIẾT KẾ VÀ HƯỚNG DẪN ĐÁNH GIÁ LOCAL2
+Ngày 01/12/2026
+
+1. VỊ TRÍ VÀ PHẠM VI
+
+Thư mục: E:\IRIS\Code\Kaggle\Danh_gia_Local2
+Model: Siamese ConvMixer, embedding 64 chiều, exact L2.
+Bài toán: offline single-iris verification 1:1 trên ROI có sẵn.
+Không phải đánh giá 1:N, không phải kiểm thử chống giả mạo hoặc toàn bộ hệ thống
+thu nhận ảnh/U-Net. Những ảnh thất bại trước khi tạo ROI không tự xuất hiện trong
+mẫu số của kết quả recognition này.
+
+Các file:
+- 01_Evaluate_Biometric_Local2.ipynb: kiểm tra dữ liệu, checkpoint, xác minh
+  validation, suy luận test một lần và tạo score artifact chuẩn.
+- 02_Evaluate_Classification_Local2.ipynb: đọc artifact đã lưu, tạo các bảng
+  classification; không chạy model và không chọn threshold mới.
+- iris_eval_local2.py: toàn bộ hàm dùng chung, kiến trúc model, metric và ghi kết
+  quả. Phải giữ file này bên cạnh hai notebook.
+- báo cáo đánh giá.txt: tài liệu hiện tại.
+
+Trong lúc tạo các file không chạy inference trên dataset test thực, không train
+và không sửa checkpoint. Đã dùng dữ liệu giả kiểm tra metric và luồng artifact.
+
+2. CHECKPOINT ĐÃ CHỌN TRƯỚC KHI ĐÁNH GIÁ
+
+Mặc định: output2\seed_2026\run_001\best_checkpoint.pt, version 7.
+Checkpoint hiện tại được train chọn ở epoch 114; threshold validation empirical
+đã lưu là 0,8728655980189369. File đánh giá đọc giá trị từ checkpoint, không hardcode
+epoch hoặc threshold trong logic để có thể dùng run khác có cùng schema.
+
+Cell 1 của cả hai notebook:
+- SEED=2026; RUN_NAME='run_001'; RESULT_NAME='eval_001'.
+- Đường dẫn dataset là CASIA-Iris-Interval-ROI-Split.
+- Kết quả vào Danh_gia_Local2\results\seed_2026\run_001\eval_001.
+- Không dùng last_checkpoint để thay thế best nếu chưa có lý do nghiên cứu đã chốt.
+
+3. PROTOCOL CHÍNH
+
+Nhãn 0 = genuine, hai ảnh cùng mống mắt (cùng subject và cùng bên mắt).
+Nhãn 1 = impostor, hai ảnh khác mống mắt.
+Một ảnh trái và một ảnh phải của cùng người là hai iris identity khác nhau.
+
+Tạo tất cả cặp ảnh không thứ tự trong mỗi split:
+- Không (A,A).
+- Chỉ có một trong (A,B) và (B,A).
+- Không sinh cặp xuyên train/validation/test.
+- Dataset hiện tại kỳ vọng validation: 211 ảnh, 669 genuine + 21.486 impostor.
+- Test: 272 ảnh, 922 genuine + 35.934 impostor = 36.856 cặp.
+- Test có 40 iris class thuộc 26 subject; số cặp không phải số người độc lập.
+
+Đây là benchmark all-pairs ở mức iris. Không gọi nó là tái hiện protocol NIST.
+NIST IREX IX không trực tiếp so mắt trái/phải cùng người trong phép thử được mô tả.
+Code giữ đúng estimand đã calibration khi train, nhưng đánh dấu subtypes:
+- same_iris: genuine.
+- same_subject_opposite_eye: impostor cùng người khác mắt.
+- cross_subject_impostor: impostor khác người.
+JSON báo số lượng và error rates từng nhóm, không âm thầm loại một nhóm để làm
+thay đổi kết quả chính. Nhóm chỉ có một loại nhãn sẽ có rate không xác định là null.
+
+4. FILE A: CÁC BƯỚC CHI TIẾT
+
+Cell 1: chọn checkpoint, seed/run, dataset và thư mục kết quả; thiết lập biến
+môi trường CUDA trước khi import PyTorch. Nên restart kernel trước khi chạy file.
+Cell 2: import/reload module iris_eval_local2.py từ đường dẫn EVALUATION_ROOT.
+Cell 3: gọi evaluate_all_pairs. Hàm này:
+
+4.1. Xác minh checkpoint
+- Kiểm tra version 7, seed, architecture SiameseNetwork, input size, grayscale,
+  distance L2 và nguồn empirical validation threshold.
+- Dựng model từ constructor_kwargs và load model_state_dict.
+- torch.load(weights_only=False) chỉ dành cho checkpoint local đáng tin do
+  notebook train của bạn tạo ra, vì có các object RNG đi kèm.
+- Mean/std lấy từ checkpoint, không tính lại bằng test.
+- Suy luận theo cùng loại device được lưu trong checkpoint. Nếu checkpoint
+  calibration CUDA mà máy không có CUDA, chương trình dừng thay vì đổi ngầm CPU.
+
+4.2. Xác minh dữ liệu
+- Tạo manifest đường dẫn tương đối, iris class, hash SHA256 từng ảnh.
+- Train/validation manifest phải khớp checkpoint.
+- Kiểm tra subject ID CASIA dạng SxxxxL/SxxxxR; không trùng subject giữa split.
+- Dừng nếu có ảnh trùng nội dung giữa các split.
+- Hash không phát hiện được mọi ảnh gần trùng hoặc mọi lỗi annotation; vẫn
+  cần kiểm tra chất lượng dữ liệu bằng phương pháp khác khi cần.
+
+4.3. Xác minh validation trước khi tính test scores
+- model.eval(), torch.inference_mode(), không augmentation.
+- Grayscale L -> resize đúng kích thước -> ToTensor -> mean/std checkpoint.
+- Mỗi ảnh chỉ forward một lần; distance từ embedding dùng exact L2 trên float64.
+- Tính lại validation EER, AUC và empirical operating threshold.
+- EER/AUC phải khớp checkpoint trong atol=1e-6; operating threshold trong 1e-5.
+  Đây là tolerance kiểm tra số học, không phải thêm epsilon vào quy tắc accept.
+- Dừng khi lệch đáng kể; không mặc kệ warning rồi tiếp tục test.
+- Luôn giữ threshold checkpoint. Lưu lại validation rates tính lại tại threshold
+  đã khóa, để nhìn thấy chênh lệch nhỏ nếu một score nằm sát biên.
+
+4.4. Suy luận và quyết định test
+- Mỗi ảnh test forward đúng một lần, batch size lấy từ checkpoint (hiện 16).
+- Không normalize embedding thêm vì model train không làm bước này.
+- distance <= threshold => genuine; distance > threshold => impostor.
+- Không đổi threshold dựa trên test, không cộng tolerance cho quyết định.
+- Không cập nhật weights hoặc optimizer; không chạy train.
+
+4.5. Biometric metrics
+FMR = false_accept_count / impostor_count.
+FNMR = false_reject_count / genuine_count.
+TAR/TMR = 1 - FNMR.
+Balanced accuracy = 1 - (FMR + FNMR)/2.
+
+Ở mức offline image comparison, dùng FMR/FNMR chính xác hơn FAR/FRR. Nếu dùng tên
+FAR/FRR trong báo cáo đồ án, phải nói rõ đó là lỗi mức so khớp, không phải toàn
+transaction của một hệ thống nhiều lần thử/có failure-to-acquire.
+
+ROC x=FMR, y=TAR. AUC tích phân hình thang qua ROC empirical.
+EER nội suy giao điểm FMR-FNMR là metric test diagnostic. Threshold nội suy test
+chỉ lưu tham khảo, tuyệt đối không dùng để tạo test decision/confusion matrix.
+
+Operating threshold chính được lấy từ validation empirical minimum |FMR-FNMR|;
+quy tắc tie là ưu tiên FMR thấp hơn. EER nội suy có thể không bằng FMR hoặc FNMR
+thực nghiệm tại một threshold rời rạc; điều này không tự chứng tỏ công thức sai.
+
+Hai operating point bổ sung dùng THRESHOLD ĐÃ LƯU khi validation nhắm FMR 1% và
+0,1%. Mỗi điểm báo actual test FMR/FNMR/TAR và số lỗi. Không gắn nhãn gây hiểu
+nhầm rằng actual test FMR chắc chắn bằng mức validation mục tiêu.
+
+4.6. Biểu đồ
+- ROC và operating point validation đã khóa.
+- DET với trục probit; chỉ clip endpoint khi vẽ để tránh +/-infinity. Rate trong
+  CSV/JSON không bị thay đổi.
+- Genuine/impostor histograms density=True và dùng cùng bin edges.
+
+5. FILE B: CLASSIFICATION TỪ CÙNG SCORE
+
+Cell 1 dùng cùng SEED/RUN_NAME/RESULT_NAME với file A.
+Cell 2 load module dùng chung.
+Cell 3 đọc provenance, xác minh hash checkpoint và các artifact, rồi đọc score
+CSV với float_precision='round_trip'. File B không chạy inference.
+
+Code kiểm tra label theo đường dẫn iris, self/duplicate/reversed pairs, NaN/Inf,
+prediction_label khớp quy tắc threshold. Confusion matrix: hàng là actual,
+cột là predicted; thứ tự [genuine, impostor].
+
+5.1. Bảng observed_pairs
+- Giữ tỷ lệ 922 genuine / 35.934 impostor hiện tại.
+- Báo accuracy, balanced accuracy, precision/recall/F1 từng lớp và macro.
+- Accuracy/precision/F1 có ý nghĩa trong tỷ lệ cặp này, không được suy ra đó là
+  hiệu năng xác thực với mọi tần suất impostor ngoài thực tế.
+
+5.2. Bảng equal_prior_50_50
+- Dùng toàn bộ scores; mỗi genuine có trọng số 0,5/N_genuine, mỗi impostor có
+  trọng số 0,5/N_impostor.
+- Tính weighted confusion matrix rồi suy ra precision/recall/F1 từ nó.
+- Không lấy trung bình precision của hai lớp để giả lập prior 50/50.
+- Đây là bảng chuẩn hóa theo prior giả định, không phải ước lượng deployment.
+- Giữ full scores giúp tránh nhiễu do bốc ngẫu nhiên một tập nhỏ impostor.
+- Recall là class-conditional: genuine recall=TAR; impostor recall=1-FMR.
+  Không bắt buộc cân bằng lớp mới được tính recall/ROC/EER.
+- Confusion mass là tổng trọng số, khác confusion counts. Hình vẽ ghi rõ hai loại.
+- Nếu không có prediction cho một lớp, precision/F1 dùng zero_division=0 và ghi
+  quy tắc này trong JSON.
+
+5.3. Bảng legacy tùy chọn
+INCLUDE_LEGACY_BALANCED_SUBSET=False mặc định.
+Nếu bật: giữ mọi genuine, sample impostor bằng số genuine với seed checkpoint
+(hiện 2027), không suy luận/chọn threshold lại. Đây là bảng phụ để nối thiết kế
+922+922 trước đây, không phải test độc lập và không mặc nhiên tốt hơn full scores.
+
+6. CÁC FILE KẾT QUẢ
+
+File A tạo:
+- test_scores_all_pairs.csv: đường dẫn ảnh, subject, label, pair_type/subtype,
+  distance và prediction. Score ghi 17 chữ số có nghĩa để round-trip float64.
+- validation_scores_all_pairs.csv: score validation đã xác minh.
+- embeddings.npz: embedding validation/test, thứ tự theo manifest.
+- test_roc_det.csv: threshold/FMR/FNMR/TAR của đường cong test.
+- metrics_biometric.json: kết quả chính, operating points, counts và subgroups.
+- data_manifest.json: ảnh và SHA256 của train/validation/test.
+- provenance.json: checkpoint hash, artifact hashes, schema, cấu hình, threshold,
+  seed, môi trường train/inference và test manifest hash.
+- biometric_curves.png: ROC, DET và score distributions.
+
+File B bổ sung:
+- metrics_classification.json: observed prior + equal-prior + optional legacy.
+- confusion_counts.csv: số lượng thật của confusion matrix.
+- classification_confusion.png: observed counts và equal-prior mass.
+- legacy_balanced_pairs.csv: chỉ có khi bật lựa chọn legacy.
+
+Rates JSON đều từ 0 đến 1, ví dụ 0,0166 = 1,66%. AUC cũng 0–1 nhưng không phải
+accuracy. Threshold L2 không phải phần trăm. Khi viết báo cáo phải nhân 100 cho
+error rate/TAR cần hiển thị %, không nhân threshold.
+
+7. CÁCH CHẠY
+
+1) Mở 01_Evaluate_Biometric_Local2.ipynb trong VS Code.
+2) Chọn kernel E:\IRIS\Code\venv\Scripts\python.exe.
+3) Restart kernel; kiểm tra cấu hình Cell 1, chạy tuần tự Cell 1–3.
+4) Chờ validation embeddings khoảng 14 batch và test embeddings khoảng 17 batch.
+5) Đọc metrics_biometric.json và biometric_curves.png.
+6) Mở 02_Evaluate_Classification_Local2.ipynb, giữ cùng RESULT_NAME; chạy Cell 1–3.
+7) Đọc metrics_classification.json và confusion matrix.
+
+File A dừng nếu RESULT_DIR đã có dữ liệu để tránh ghi đè score cũ. Nếu lần trước
+chạy dở hoặc muốn tái lập, đổi RESULT_NAME='eval_002' ở cả hai file. Không xóa
+checkpoint hoặc đổi threshold để ép kết quả test đẹp hơn. File B có thể tái tạo
+các báo cáo phụ từ artifact không đổi.
+
+8. GIỚI HẠN VÀ CÁCH ĐỌC KẾT QUẢ
+
+- 36.856 pairs từ 26 subject không độc lập. 1/N_impostor chỉ là độ phân giải số,
+  không phải confidence bound. Chưa triển khai confidence interval; khi bổ sung
+  cần phương pháp xét phụ thuộc subject/iris, không bootstrap pair ngây thơ.
+- 0,1% FMR tương ứng khoảng 36 false matches với test hiện tại; 0,01% chỉ 3–4.
+  Không chứng minh được mức bảo mật rất thấp chỉ từ dataset nhỏ và vài lỗi.
+- Test EER/ROC là mô tả sweep trên test. Fixed-threshold test rates mới cho thấy
+  hiệu năng khi dùng ngưỡng đã calibration trên dữ liệu khác.
+- Nếu tiếp tục dùng kết quả test để sửa model nhiều vòng thì test đã trở thành
+  một phần quá trình phát triển. Cần test khác/outer split để có kết luận độc lập.
+- Thay CPU/GPU, batch, phiên bản hoặc backend có thể đổi score ở biên. Cần giữ
+  môi trường, báo rõ provenance, không làm tròn score hay chỉnh epsilon để che.
+- Không có một mức EER/AUC/F1 phổ quát bảo đảm iris recognition tốt. Phải so
+  cùng dataset/protocol, điều kiện ảnh, số mắt và operating point.
+- Không dùng Rank-1 hoặc FNIR/FPIR 1:N để thay metric verification của file này.
+- Không kết luận về quality U-Net hoặc PAD từ score nhận diện ROI.
+
+9. CÁC KIỂM TRA TRƯỚC KHI GIAO FILE
+
+- Compile toàn bộ Python helper và code cell notebook.
+- Synthetic ROC/AUC/EER: perfect, reversed và tied scores.
+- NaN/Inf bị từ chối, không xuất metric âm thầm sai.
+- Pair generation loại self/reverse/duplicate; label và subtypes đúng.
+- Weighted classification giữ kết quả equal-prior khi thay tỷ lệ lớp bằng cách
+  lặp cùng class-conditional samples; chấp nhận sai số floating-point nhỏ.
+- Roundtrip CSV/hash/provenance và chạy file B trên artifact giả.
+- Kiểm tra orchestration A -> B bằng dữ liệu giả và embedding/model stub; không
+  đo chất lượng model thực hoặc chạy trên test thật trong lúc chuẩn bị.
+
+10. TÀI LIỆU THAM KHẢO
+
+NIST IREX IX, Appendix A/B: định nghĩa lỗi comparison, threshold, eye semantics,
+phụ thuộc và uncertainty; không coi protocol hiện tại là tái hiện NIST.
+https://nvlpubs.nist.gov/nistpubs/ir/2018/NIST.IR.8207.pdf
+
+ISO/IEC 19795-1:2021: framework thử nghiệm và báo cáo performance sinh trắc học.
+https://www.iso.org/standard/73515.html
+
+PyTorch Numerical Accuracy: giới hạn bitwise equality giữa device/backend/batch.
+https://docs.pytorch.org/docs/stable/notes/numerical_accuracy.html
+
+scikit-learn Precision-Recall: định nghĩa precision, recall và liên hệ class prior.
+https://scikit-learn.org/stable/auto_examples/model_selection/plot_precision_recall.html
+
+Deep Learning for Iris Recognition: A Survey (ACM Computing Surveys, 2024):
+tổng quan segmentation, recognition và các hướng nghiên cứu iris.
+https://doi.org/10.1145/3651306

@@ -1,0 +1,235 @@
+BÁO CÁO LẦN 1 — SỬA NOTEBOOK TRAIN LOCAL2
+Ngày: 01/12/2026
+
+1. PHẠM VI VÀ KẾT LUẬN
+
+File được sửa: E:\IRIS\Code\Kaggle\siameseConVMixer_Train_Local2.ipynb
+Thư mục báo cáo: E:\IRIS\Code\Kaggle\siameseConVMixer_Train_Local_output2
+Dataset: E:\IRIS\Dataset\CASIA-Iris-Interval-ROI-Split
+
+Mục tiêu là một baseline verification 1:1 có quy trình train, validation,
+checkpoint và tái lập rõ ràng. Giữ Siamese ConvMixer và Contrastive Loss;
+không thể khẳng định cấu hình này có kết quả tốt nhất trước thực nghiệm.
+Không chạy train, không gọi backward/optimizer.step hoặc forward model trong
+lần sửa này. Chỉ kiểm tra cú pháp, tạo cặp và toán học của metric.
+
+Notebook vẫn gồm 19 code cell. Tận dụng các phần đã sửa và kiểm tra ở Local1
+như điểm xuất phát, sau đó khắc phục thêm các vấn đề threshold, early stopping,
+manifest, resume và bảo vệ output. Local1 và hai evaluator cũ không được sửa.
+Bản Local2 trước sửa được giữ trong output2 dưới tên Local2_truoc_bao_cao_lan1.ipynb.
+
+2. THAY ĐỔI THEO CELL
+
+Cell 1 — Đường dẫn và cấu hình lần chạy
+- SEED=2026; VALIDATION_PAIR_SEED=2026; TEST_PAIR_SEED=2027.
+- RUN_NAME='run_001', RESUME=False mặc định.
+- Output model theo cấu trúc output2\seed_2026\run_001 để tách thí nghiệm.
+- Có kiểm tra các thư mục train/validation/test tồn tại.
+- Các seed validation/test chỉ là metadata cho evaluator về sau. All-pairs
+  validation không sampling và không phụ thuộc seed tạo cặp.
+
+Cell 2 — Thư viện, GPU và tái lập
+- Loại bỏ import TensorFlow, imp, TorchMetrics Dice, Albumentations không dùng.
+- Giữ PyTorch/Torchvision, PIL, NumPy, Pandas, Matplotlib và tqdm.
+- Seed Python, NumPy, torch CPU/CUDA; seed DataLoader shuffle.
+- Cấu hình cuDNN deterministic, benchmark=False, deterministic algorithms strict.
+- Thiết lập CUBLAS_WORKSPACE_CONFIG trước khi dùng CUDA; nên restart kernel rồi
+  Run All để cài đặt có hiệu lực đúng thứ tự.
+- batch_size=16, num_workers=0 phù hợp làm điểm bắt đầu cho Windows/1650 Ti 4 GB.
+  Chưa đo VRAM thực tế nên vẫn cần theo dõi khi người dùng train.
+- PYTHONHASHSEED được ghi nhận nhưng thay đổi biến môi trường trong tiến trình
+  hiện tại không thiết lập lại hash seed của Python đã khởi động.
+
+Cell 3 — Hàm hiển thị
+- Giữ các helper hiển thị; không tham gia hàm loss/chọn checkpoint.
+
+Cell 4 — Dataset sinh cặp train
+- Thay chọn ảnh ngẫu nhiên bỏ qua index bằng EpochPairDataset.
+- Mỗi epoch có 2.156 cặp: chính xác 1.078 genuine + 1.078 impostor.
+- Loại (A,A), cặp lặp và cặp đảo chiều trong cùng epoch.
+- Genuine chia lượt theo iris class để giảm việc lớp nhiều ảnh chi phối.
+- Impostor chọn giữa hai iris class khác nhau; canonical hóa thứ tự ảnh.
+- Danh sách thay đổi có xác định theo seed và epoch. Cùng seed/epoch tái tạo
+  cùng danh sách; khác epoch có danh sách khác.
+- Cặp có thể xuất hiện lại ở epoch khác, điều này được phép khi train.
+- Nhãn luôn là 0=genuine, 1=impostor.
+- Thêm SingleImageDataset để mỗi ảnh validation chỉ được forward một lần.
+
+Cell 5 — Split, subject và manifest
+- Train đọc train; chọn model đọc validation; không tạo test dataloader.
+- Kiểm tra tên lớp CASIA dạng SxxxxL/SxxxxR, lấy phần Sxxxx làm subject ID.
+- Kiểm tra không trùng subject giữa train/validation/test bằng tên thư mục.
+- Không đọc pixel test hoặc tính score test trong notebook train.
+- Hash SHA256 mọi ảnh train và validation, lưu đường dẫn tương đối và iris class.
+- Dừng nếu ảnh có nội dung giống hệt nằm ở cả train và validation.
+- Lưu manifest vào checkpoint và đối chiếu khi resume để tránh tiếp tục trên dữ
+  liệu đã thay đổi. Test không được hash nội dung ở notebook train.
+- Parser tên lớp cố ý fail nếu tên thư mục không đúng quy ước CASIA; khi đổi
+  dataset phải sửa parser/manifest tương ứng.
+
+Cell 6 — Tiền xử lý và augmentation
+- Grayscale 1 kênh, resize 200x200, ToTensor.
+- Bỏ flip ngang/dọc và hue/saturation không cần thiết trên ảnh grayscale.
+- Train: affine ±10 độ, dịch tối đa 3%, scale 0,95–1,05, xác suất 0,7;
+  brightness 0,10/contrast 0,15 với xác suất 0,5; blur nhẹ xác suất 0,2.
+- Validation không augmentation, cùng resize và normalization.
+- Đây là lựa chọn bảo thủ cần ablation khi train, không phải các tham số tối ưu
+  đã được chứng minh cho CASIA.
+
+Cell 7–8 — Kiểm tra ảnh/cặp trực quan
+- Giữ hình xem thử ảnh và nhãn để người dùng kiểm tra ROI/augmentation.
+- Chỉnh nhãn chú thích phù hợp quy ước genuine=0, impostor=1.
+
+Cell 9 — DataLoader
+- Shuffle có index thực tế, generator có seed, num_workers=0.
+- Reset các RNG sau cell xem ảnh để việc xem/bỏ qua visualization không làm
+  thay đổi trạng thái RNG bắt đầu thí nghiệm.
+
+Cell 10 — Loss và khoảng cách
+- Dùng duy nhất exact L2: torch.linalg.vector_norm(a-b, dim=1).
+- Không còn train L2 nhưng đánh giá L1.
+- Không dùng epsilon của PairwiseDistance để tránh sai khác nhỏ/asymmetry
+  giữa cặp đảo chiều và khoảng cách NumPy khi validation.
+- Contrastive Loss: mean[(1-y)*D^2 + y*max(margin-D,0)^2], margin=2,0.
+- Genuine được kéo gần, impostor ở dưới margin bị đẩy xa.
+- Margin là tham số train, khác operating threshold chọn trên validation.
+- Embedding không L2-normalize; margin=2 không có ràng buộc khoảng cách tối đa.
+  Margin và embedding normalization cần được nghiên cứu bằng thí nghiệm riêng.
+
+Cell 11–13 — HybridModel
+- Giữ toàn bộ thí nghiệm HybridModel ở dạng comment tham khảo.
+- Bỏ thực thi pip install einops/model1; model đang train là SiameseNetwork.
+
+Cell 14–15 — ConvMixer và embedding
+- Giữ ConvMixer trunk: patch_size=3, kernel_size=3, h=64, depth=10.
+- Đổi đầu ra từ 2 thành 64 chiều, đặt tên embedding_dim thay vì num_classes.
+- Embedding là đặc trưng so khớp, không phải xác suất hai lớp.
+- Lưu cấu hình để dựng lại chính xác kiến trúc lúc inference.
+- Vì đổi kích thước đầu ra, weights model gốc 2 chiều không load trực tiếp
+  vào model 64 chiều; cần train mới, không ghép nhầm checkpoint cũ.
+
+Cell 16 — Mean/std
+- Duyệt từng ảnh train đúng một lần với grayscale/resize cố định, trước augmentation.
+- Tính tổng pixel và bình phương theo float64, không stack toàn bộ dataset vào RAM.
+- Dùng population std, kiểm tra std > 0; dùng cùng mean/std cho validation/inference.
+- Không dùng validation/test để tính thống kê.
+
+Cell 17 — Một epoch train
+- Tính Contrastive Loss, backward và Adam step theo batch.
+- Loss trung bình epoch được tính theo số mẫu, tránh batch cuối nhỏ bị cho
+  trọng số bằng cả batch đầy.
+- Dừng nếu loss hoặc gradient không hữu hạn trước cập nhật optimizer.
+- Kiểm tra gradient bằng norm vô hạn chỉ nhằm phát hiện NaN/Inf; không cắt
+  các gradient hữu hạn ở một mức clip tùy ý.
+
+Cell 18 — Validation và metric
+- model.eval + inference_mode; mỗi ảnh validation chỉ trích xuất embedding một lần.
+- Tạo tất cả cặp không thứ tự bằng tam giác trên, loại diagonal.
+- Dataset hiện tại: 211 ảnh -> 22.155 cặp = 669 genuine + 21.486 impostor.
+- L2 trên embedding; distance <= threshold nghĩa là genuine.
+- ROC: x=FAR, y=TAR=1-FRR; AUC tích phân hình thang.
+- Theo thuật ngữ mức so khớp của NIST, FAR/FRR trong notebook thực chất là
+  FMR/FNMR của các comparison. Đây không phải lỗi của toàn hệ thống triển khai
+  có acquisition, enrollment failure hay nhiều lần thử.
+- EER nội suy tại giao điểm FAR-FRR chỉ dùng chọn model và báo cáo.
+- Operating threshold là điểm quan sát có |FAR-FRR| nhỏ nhất; nếu hòa ưu tiên
+  FAR thấp hơn, sau đó threshold thấp hơn. Không giả vờ EER nội suy bảo đảm
+  FAR=FRR khi áp ngưỡng trên dữ liệu rời rạc/có score tie.
+- Checkpoint lưu riêng threshold vận hành và threshold nội suy tham khảo.
+- Lưu FAR/FRR thực nghiệm, balanced accuracy, AUC và số cặp.
+- Tính thêm threshold validation cho FAR mục tiêu 1% và 0,1%; lưu TAR/FAR thực
+  nghiệm để evaluator tương lai giữ cố định các ngưỡng này khi chạy test.
+- Kiểm tra input label/shape, score và embedding không NaN/Inf, có cả hai lớp.
+- Metric lưu dạng 0–1; khi in EER/FAR/FRR dùng nhân 100 và ký hiệu %.
+
+Cell 19 — Tối ưu, model selection, early stopping và checkpoint
+- Adam lr=0,001 được tạo đúng một lần trước vòng epoch.
+- Tối đa 999 epoch; patience=40, min_delta=0,0001 trên validation EER dạng tỷ lệ.
+- Chọn best checkpoint mỗi khi EER thực sự thấp hơn best trước đó.
+- Bộ đếm early stopping dùng mốc cải thiện đáng kể riêng; min_delta không ngăn
+  một checkpoint có EER tốt hơn ít được lưu làm best.
+- Không đánh giá test trong vòng train hoặc sau train.
+- Atomic save qua file .tmp rồi replace để giảm nguy cơ file lưu chưa hoàn tất.
+- best_checkpoint.pt: model/optimizer, epoch, cấu hình, seed, mean/std, manifest,
+  threshold/rule, validation metrics, target FAR points, history và RNG states.
+- last_checkpoint.pt: trạng thái cuối epoch để tiếp tục đúng từ epoch sau.
+- best_model_state_dict.pth: weights của model best, xuất ngay khi có best mới.
+- training_history.csv cập nhật mỗi epoch; training_curves.png khi kết thúc.
+- best_validation_metrics.json được lưu để xem nhanh kết quả model best.
+- Chặn ghi đè khi RESUME=False và đã có checkpoint/history trong cùng run.
+- RESUME=True yêu cầu best+last có sẵn, config/manifest khớp; khôi phục model,
+  Adam, history, best/patience, RNG Python/NumPy/torch CPU-CUDA và shuffle generator.
+- Optimizer moment chuyển về device; scalar Adam step giữ CPU cho cấu hình
+  non-capturable. Kiểm tra PyTorch/NumPy version khi resume.
+- Resume ở ranh giới epoch, không phục hồi giữa một epoch đang chạy dở.
+
+3. NGHIÊN CỨU VÀ REVIEW
+
+Đã dùng hai sub-agent, không vượt giới hạn người dùng cho phép:
+- Agent 1: rà protocol, seed, metric, model selection và checkpoint.
+- Agent 2: review bản code staged và kiểm tra metric bằng dữ liệu tổng hợp.
+Đã xử lý các góp ý: threshold empirical riêng, best-vs-patience độc lập,
+kiểm tra finite gradient, duplicate-content train/validation, Adam step CPU,
+kiểm tra version resume và ghi nhận evaluator cũ chưa tương thích đường dẫn.
+
+Nguồn chính thức đã tham khảo:
+[1] PyTorch — Saving and Loading Models
+https://docs.pytorch.org/tutorials/beginner/saving_loading_models.html
+Áp dụng state_dict, optimizer/epoch checkpoint, model.eval và phục hồi training.
+
+[2] PyTorch — Reproducibility
+https://docs.pytorch.org/docs/stable/notes/randomness.html
+Áp dụng seed RNG/DataLoader và deterministic execution. Tài liệu cũng nêu giới
+hạn tái lập giữa các phiên bản/nền tảng; seed không bảo đảm mọi máy cho cùng weights.
+
+[3] NISTIR 8207 — IREX IX Part One (2018), phần thuật ngữ/error-rate evaluation
+https://nvlpubs.nist.gov/nistpubs/ir/2018/NIST.IR.8207.pdf
+Áp dụng tư duy đánh giá verification bằng FMR/FNMR, đường tradeoff và operating
+point. Notebook không phải bản tái hiện nguyên protocol/dataset NIST.
+
+4. KIỂM TRA ĐÃ THỰC HIỆN — KHÔNG TRAIN
+
+- Tất cả 19 code cell qua kiểm tra cú pháp (bỏ riêng magic Matplotlib khi compile).
+- Metric tổng hợp: phân tách hoàn hảo AUC=1/EER=0; đảo hoàn toàn AUC=0/EER=1;
+  toàn bộ score bằng nhau AUC=0,5/EER=0,5; score chồng lấn có threshold hữu hạn.
+- NaN score bị từ chối thay vì tạo kết quả âm thầm sai.
+- Train pairs trên danh sách ảnh thực: 1.078 genuine + 1.078 impostor; cùng
+  seed/epoch có cùng cặp, khác epoch đổi cặp; kiểm tra không self/duplicate/reverse.
+- Dùng danh sách file và embedding giả để kiểm tra số cặp: validation 22.155
+  (669/21.486), test 36.856 (922/35.934). Không forward ảnh test/model.
+- Chưa đo loss convergence, thời gian/VRAM train, chất lượng phân đoạn/embedding
+  hoặc hiệu năng thực. Chưa chạy roundtrip resume qua một epoch train thật.
+
+5. CÁCH NGƯỜI DÙNG CHẠY SAU KHI ĐỌC BÁO CÁO
+
+- Mở Local2 bằng kernel E:\IRIS\Code\venv\Scripts\python.exe.
+- Restart kernel, kiểm tra SEED/RUN_NAME, giữ RESUME=False cho run mới; Run All.
+- Xem cặp ảnh và augmentation trước khi chấp nhận kết quả train.
+- Output mặc định: output2\seed_2026\run_001.
+- Lần train mới đổi RUN_NAME sang run_002; muốn đổi seed thì đổi SEED.
+- Muốn tiếp tục run bị ngắt: cùng RUN_NAME/SEED/config/data, RESUME=True, restart
+  kernel rồi chạy theo thứ tự. Không chạy lặp riêng cell khởi tạo model sau resume.
+- Hai evaluator cũ đang trỏ Local1, chưa dùng trực tiếp cho Local2. Cần cập nhật
+  output root/run/checkpoint_version=7/threshold_source trước khi đánh giá Local2.
+  Chưa sửa evaluator trong lần này vì phạm vi là train Local2.
+
+6. HẠN CHẾ CÒN LẠI VÀ THỰC NGHIỆM TIẾP THEO
+
+- Chưa có số liệu để chọn margin, embedding_dim, lr, mức augmentation tốt nhất.
+- Batch16 là điểm bắt đầu, không bảo đảm đủ VRAM nếu máy chạy thêm tác vụ GPU.
+- Không AMP, không scheduler/hard mining trong baseline để giữ quy trình đơn giản;
+  nên đánh giá từng thay đổi độc lập thay vì thêm tất cả một lúc.
+- Một epoch không duyệt toàn bộ mọi cặp có thể có hoặc bảo đảm mọi ảnh xuất hiện;
+  2.156 là số cặp được chọn, không phải cam kết bao phủ toàn bộ 2.156 ảnh.
+- All-pairs tạo các score có tương quan do chung ảnh/subject. Khi thêm confidence
+  interval nên bootstrap theo subject/iris, không coi tất cả pair là độc lập.
+- Chưa có multi-seed experiments, cross-dataset/cross-sensor evaluation.
+- Chưa có 1:N identification/gallery protocol hoặc chống giả mạo.
+- Manifest bắt ảnh trùng byte giữa train/validation, không phát hiện ảnh gần trùng;
+  không hash test trong lúc train. Evaluator tương lai nên kiểm tra manifest test.
+- Cần cùng môi trường và phần cứng để kỳ vọng tái lập gần nhất; kiểm tra version
+  hiện tại không bảo đảm tuyệt đối toàn bộ thư viện/driver/GPU đều giống nhau.
+- Strict determinism có thể báo lỗi nếu backend/operation không hỗ trợ; cần đọc
+  lỗi cụ thể thay vì tự động bỏ deterministic mà không ghi nhận trong báo cáo.
+- Margin2 + embedding64 là một cấu hình baseline; chỉ kết quả thí nghiệm sau
+  train mới cho phép quyết định cải tiến có ích hay không.

@@ -1,0 +1,67 @@
+{
+  "schema": "iris-local2-evaluation-v1",
+  "seed": 2026,
+  "checkpoint_path": "E:\\IRIS\\Code\\Kaggle\\siameseConVMixer_Train_Local_output2\\seed_2026\\run_001\\best_checkpoint.pt",
+  "checkpoint_sha256": "55a551838b1969266e32e7f1e87c688cbe3ebf0540b87b8639ef7e1a9b02b558",
+  "selected_epoch": 114,
+  "threshold": 0.8728655980189369,
+  "threshold_source": "validation empirical minimum |FAR-FRR|; ties lower FAR",
+  "test_pair_seed": 2027,
+  "normalization": {
+    "color_mode": "L",
+    "image_size": [
+      200,
+      200
+    ],
+    "mean": [
+      0.3285995423793793
+    ],
+    "std": [
+      0.30039075016975403
+    ],
+    "statistics_source": "training images only, before augmentation"
+  },
+  "model_config": {
+    "architecture": "SiameseNetwork",
+    "constructor_kwargs": {
+      "patch_size": 3,
+      "kernel_size": 3,
+      "h": 64,
+      "depth": 10,
+      "embedding_dim": 64
+    },
+    "input_channels": 1,
+    "input_size": [
+      200,
+      200
+    ],
+    "output_embedding_dimension": 64
+  },
+  "test_manifest_sha256": "e2a5adba3db012c0853148d97af50133dae50bfbfb82fac8a5f3951c9ba531d9",
+  "environment": {
+    "python": "3.11.2",
+    "torch": "2.14.0+cu132",
+    "torchvision": "0.29.0+cu132",
+    "numpy": "2.4.6",
+    "device": "cuda:0",
+    "batch_size": 16,
+    "cuda": "13.2",
+    "gpu": "NVIDIA GeForce GTX 1650 Ti"
+  },
+  "training_environment": {
+    "torch": "2.14.0+cu132",
+    "torchvision": "0.29.0+cu132",
+    "numpy": "2.4.6",
+    "python": "3.11.2",
+    "cuda": "13.2",
+    "device": "cuda:0"
+  },
+  "artifacts": {
+    "test_scores_all_pairs.csv": "a48b802b705b05d778177ac9b0715c0cd390e3b913a4070a7d24fb932def057d",
+    "validation_scores_all_pairs.csv": "30d694cacfedb194c8ca850210cfc452f452170456e930333f53962706d5c73f",
+    "embeddings.npz": "f5b730bad7cab9a56501e7725fad49f8d92e51ebda59d6899175e06737876898",
+    "metrics_biometric.json": "5962f2ee7440953288445f7d2fa3ccf785e889b0b943a30381f1979bbd116e98",
+    "test_roc_det.csv": "b1caad35586eaf78c8743a7b36df0c827f3e29ee78a6bfabb9d9f61ce19454f9",
+    "data_manifest.json": "d0f06e88de6b9934bbe02710820d1f4c7f4f88c8db9686f2243dcc50ef7b21cb"
+  }
+}
